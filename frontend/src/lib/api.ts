@@ -1,5 +1,17 @@
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 
+export function getAssetUrl(path?: string | null): string | null {
+  if (!path) {
+    return null;
+  }
+
+  if (/^https?:\/\//i.test(path)) {
+    return path;
+  }
+
+  return `${API_BASE}${path.startsWith('/') ? path : `/${path}`}`;
+}
+
 export interface User {
   id: number;
   name: string;
@@ -144,6 +156,7 @@ export interface ClaimFile {
   claimId: number;
   fileType: 'IMAGE' | 'VIDEO' | 'DOCUMENT';
   storagePath: string;
+  publicUrl?: string | null;
   originalName: string;
   mimeType: string;
   sizeBytes: number;

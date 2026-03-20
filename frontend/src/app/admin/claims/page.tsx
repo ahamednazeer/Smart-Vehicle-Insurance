@@ -1,7 +1,8 @@
+/* eslint-disable @next/next/no-img-element */
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api, Claim } from '@/lib/api';
+import { api, Claim, ClaimFile, getAssetUrl } from '@/lib/api';
 import { EmptyState } from '@/components/EmptyState';
 import Modal from '@/components/Modal';
 import { PageIntro } from '@/components/PageIntro';
@@ -56,10 +57,33 @@ function canSettleClaim(claim: Claim): boolean {
   );
 }
 
+function formatFileSize(sizeBytes: number): string {
+  if (sizeBytes < 1024) {
+    return `${sizeBytes} B`;
+  }
+
+  if (sizeBytes < 1024 * 1024) {
+    return `${(sizeBytes / 1024).toFixed(1)} KB`;
+  }
+
+  return `${(sizeBytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function getImageEvidenceFiles(claim: Claim): ClaimFile[] {
+  return (claim.files ?? []).filter(
+    (file) => file.fileType === 'IMAGE' && Boolean(file.publicUrl),
+  );
+}
+
 type DecisionModalState = {
   claimId: number;
   decision: 'APPROVED' | 'REJECTED';
   note: string;
+};
+
+type EvidenceModalState = {
+  claimId: number;
+  fileId: number | null;
 };
 
 type SettlementModalState = {
@@ -76,6 +100,7 @@ export default function AdminClaimsPage() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [decisionModal, setDecisionModal] = useState<DecisionModalState | null>(null);
   const [decisionError, setDecisionError] = useState('');
+  const [evidenceModal, setEvidenceModal] = useState<EvidenceModalState | null>(null);
   const [settlementModal, setSettlementModal] = useState<SettlementModalState | null>(
     null,
   );
@@ -183,6 +208,37 @@ export default function AdminClaimsPage() {
     [settlementClaim],
   );
 
+  const evidenceClaim = useMemo(() => {
+    if (!evidenceModal) {
+      return null;
+    }
+
+    return (
+      reviewClaims.find((claim) => claim.id === evidenceModal.claimId) ??
+      allClaims.find((claim) => claim.id === evidenceModal.claimId) ??
+      null
+    );
+  }, [allClaims, evidenceModal, reviewClaims]);
+
+  const evidenceFiles = useMemo(
+    () => (evidenceClaim ? getImageEvidenceFiles(evidenceClaim) : []),
+    [evidenceClaim],
+  );
+
+  const activeEvidenceFile = useMemo(() => {
+    if (!evidenceModal || evidenceFiles.length === 0) {
+      return null;
+    }
+
+    return (
+      evidenceFiles.find((file) => file.id === evidenceModal.fileId) ?? evidenceFiles[0]
+    );
+  }, [evidenceFiles, evidenceModal]);
+
+  const activeEvidenceUrl = activeEvidenceFile
+    ? getAssetUrl(activeEvidenceFile.publicUrl)
+    : null;
+
   const isRejectedSettlement = settlementClaim?.status === 'REJECTED';
 
   useEffect(() => {
@@ -226,6 +282,22 @@ export default function AdminClaimsPage() {
     setError('');
     setSettlementError('');
     setSettlementModal({ claimId: claim.id });
+  }
+
+  function openEvidenceModal(claim: Claim, fileId?: number) {
+    const imageFiles = getImageEvidenceFiles(claim);
+    if (imageFiles.length === 0) {
+      return;
+    }
+
+    setEvidenceModal({
+      claimId: claim.id,
+      fileId: fileId ?? imageFiles[0].id,
+    });
+  }
+
+  function closeEvidenceModal() {
+    setEvidenceModal(null);
   }
 
   function closeSettlementModal() {
@@ -354,6 +426,11 @@ export default function AdminClaimsPage() {
               const riskScore = claim.fraudAssessment
                 ? Math.round(claim.fraudAssessment.riskScore)
                 : null;
+              const imageFiles = getImageEvidenceFiles(claim);
+              const otherEvidenceCount = Math.max(
+                (claim.files?.length ?? 0) - imageFiles.length,
+                0,
+              );
 
               return (
                 <div key={claim.id} className="card p-0 overflow-hidden">
@@ -415,7 +492,13 @@ export default function AdminClaimsPage() {
                         <div className="info-tile">
                           <p className="info-kicker">Evidence Pack</p>
                           <p className="info-value">{claim.files?.length ?? 0}</p>
-                          <p className="info-caption">Uploaded images, videos, or documents.</p>
+                          <p className="info-caption">
+                            {imageFiles.length > 0
+                              ? `${imageFiles.length} image${
+                                  imageFiles.length === 1 ? '' : 's'
+                                } ready for review${otherEvidenceCount > 0 ? ` + ${otherEvidenceCount} other` : ''}.`
+                              : 'No image uploads available for preview.'}
+                          </p>
                         </div>
                       </div>
 
@@ -477,6 +560,77 @@ export default function AdminClaimsPage() {
                             </span>
                           </p>
                         </div>
+                      </div>
+
+                      <div className="surface-panel">
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                          <div>
+                            <p className="text-[11px] font-mono uppercase tracking-[0.16em] text-slate-500">
+                              Evidence Preview
+                            </p>
+                            <p className="mt-2 text-xs font-mono text-slate-500">
+                              {imageFiles.length > 0
+                                ? 'Open the uploaded damage photos before making a decision.'
+                                : 'No image evidence uploaded on this claim yet.'}
+                            </p>
+                          </div>
+                          {imageFiles.length > 0 ? (
+                            <button
+                              type="button"
+                              className="btn-secondary"
+                              onClick={() => openEvidenceModal(claim)}
+                            >
+                              Open Gallery
+                            </button>
+                          ) : null}
+                        </div>
+
+                        {imageFiles.length > 0 ? (
+                          <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                            {imageFiles.slice(0, 3).map((file) => {
+                              const previewUrl = getAssetUrl(file.publicUrl);
+                              if (!previewUrl) {
+                                return null;
+                              }
+
+                              return (
+                                <button
+                                  key={file.id}
+                                  type="button"
+                                  className="overflow-hidden border border-slate-700/60 bg-slate-950/70 text-left transition hover:border-cyan-400/50"
+                                  onClick={() => openEvidenceModal(claim, file.id)}
+                                >
+                                  <img
+                                    src={previewUrl}
+                                    alt={file.originalName}
+                                    className="h-32 w-full object-cover"
+                                    loading="lazy"
+                                  />
+                                  <div className="border-t border-slate-700/60 px-3 py-2">
+                                    <p className="truncate text-xs font-mono text-slate-200">
+                                      {file.originalName}
+                                    </p>
+                                    <p className="mt-1 text-[11px] font-mono text-slate-500">
+                                      {formatFileSize(file.sizeBytes)}
+                                    </p>
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <div className="mt-4 border border-dashed border-slate-700/60 bg-slate-950/35 px-4 py-6 text-xs font-mono text-slate-500">
+                            Staff can still review AI and fraud results, but there are no image
+                            previews on this claim.
+                          </div>
+                        )}
+
+                        {otherEvidenceCount > 0 ? (
+                          <p className="mt-3 text-xs font-mono text-slate-500">
+                            {otherEvidenceCount} non-image evidence file
+                            {otherEvidenceCount === 1 ? '' : 's'} also attached.
+                          </p>
+                        ) : null}
                       </div>
 
                       {exceedsCoverage && (
@@ -545,6 +699,7 @@ export default function AdminClaimsPage() {
               <tbody>
                 {allClaims.map((claim) => {
                   const { rawAiEstimate } = getClaimFinancials(claim);
+                  const imageFiles = getImageEvidenceFiles(claim);
 
                   return (
                     <tr key={claim.id} className="border-b border-slate-700/30">
@@ -592,21 +747,33 @@ export default function AdminClaimsPage() {
                         <StatusBadge status={claim.status} />
                       </td>
                       <td className="px-4 py-3">
-                        {canSettleClaim(claim) ? (
-                          <button
-                            className="btn-secondary"
-                            disabled={workingId === claim.id}
-                            onClick={() => openSettlementModal(claim)}
-                          >
-                            Mark Completed
-                          </button>
-                        ) : ['APPROVED', 'BANK_DETAILS_PENDING'].includes(claim.status) ? (
-                          <span className="text-xs font-mono text-amber-300">
-                            Waiting bank details
-                          </span>
-                        ) : (
-                          <span className="text-xs font-mono text-slate-500">—</span>
-                        )}
+                        <div className="flex flex-wrap items-center gap-2">
+                          {imageFiles.length > 0 ? (
+                            <button
+                              type="button"
+                              className="btn-secondary"
+                              onClick={() => openEvidenceModal(claim)}
+                            >
+                              View Images
+                            </button>
+                          ) : null}
+
+                          {canSettleClaim(claim) ? (
+                            <button
+                              className="btn-secondary"
+                              disabled={workingId === claim.id}
+                              onClick={() => openSettlementModal(claim)}
+                            >
+                              Mark Completed
+                            </button>
+                          ) : ['APPROVED', 'BANK_DETAILS_PENDING'].includes(claim.status) ? (
+                            <span className="text-xs font-mono text-amber-300">
+                              Waiting bank details
+                            </span>
+                          ) : imageFiles.length === 0 ? (
+                            <span className="text-xs font-mono text-slate-500">—</span>
+                          ) : null}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -617,6 +784,162 @@ export default function AdminClaimsPage() {
           </div>
         )}
       </div>
+
+      <Modal
+        isOpen={!!evidenceModal && !!evidenceClaim}
+        onClose={closeEvidenceModal}
+        title={evidenceClaim ? `Claim Evidence · ${evidenceClaim.claimNumber}` : 'Claim Evidence'}
+        size="xl"
+      >
+        {evidenceClaim && (
+          <div className="space-y-5">
+            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+              <div className="info-tile">
+                <p className="info-kicker">Claim</p>
+                <p className="mt-2 text-sm font-mono text-slate-100">
+                  {evidenceClaim.claimNumber}
+                </p>
+                <p className="info-caption">
+                  {evidenceClaim.user?.name || evidenceClaim.userId}
+                </p>
+              </div>
+              <div className="info-tile">
+                <p className="info-kicker">Vehicle</p>
+                <p className="mt-2 text-sm font-mono text-slate-100">
+                  {evidenceClaim.vehicle?.vehicleNumber || evidenceClaim.vehicleId}
+                </p>
+                <p className="info-caption">
+                  Filed {formatDate(evidenceClaim.createdAt)}
+                </p>
+              </div>
+              <div className="info-tile">
+                <p className="info-kicker">Status</p>
+                <div className="mt-2">
+                  <StatusBadge status={evidenceClaim.status} />
+                </div>
+                <p className="info-caption">Latest workflow state.</p>
+              </div>
+              <div className="info-tile">
+                <p className="info-kicker">Image Evidence</p>
+                <p className="info-value">{evidenceFiles.length}</p>
+                <p className="info-caption">Uploaded photos available for staff review.</p>
+              </div>
+            </div>
+
+            {activeEvidenceFile && activeEvidenceUrl ? (
+              <div className="grid gap-5 xl:grid-cols-[minmax(0,1.2fr),320px]">
+                <div className="space-y-4">
+                  <div className="surface-panel">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                      <div>
+                        <p className="text-[11px] font-mono uppercase tracking-[0.16em] text-slate-500">
+                          Active Image
+                        </p>
+                        <p className="mt-2 text-sm text-slate-200">
+                          {activeEvidenceFile.originalName}
+                        </p>
+                      </div>
+                      <a
+                        href={activeEvidenceUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="btn-secondary inline-flex items-center justify-center"
+                      >
+                        Open Original
+                      </a>
+                    </div>
+                  </div>
+
+                  <div className="overflow-hidden border border-slate-700/60 bg-slate-950/85">
+                    <img
+                      src={activeEvidenceUrl}
+                      alt={activeEvidenceFile.originalName}
+                      className="max-h-[560px] w-full object-contain"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-4">
+                  <div className="surface-panel space-y-2">
+                    <p className="text-[11px] font-mono uppercase tracking-[0.16em] text-slate-500">
+                      File Details
+                    </p>
+                    <p className="text-sm text-slate-200">{activeEvidenceFile.originalName}</p>
+                    <p className="text-xs font-mono text-slate-500">
+                      {formatFileSize(activeEvidenceFile.sizeBytes)} •{' '}
+                      {activeEvidenceFile.mimeType}
+                    </p>
+                    <p className="text-xs font-mono text-slate-500">
+                      Uploaded {formatDate(activeEvidenceFile.createdAt)}
+                    </p>
+                  </div>
+
+                  <div className="surface-panel">
+                    <p className="text-[11px] font-mono uppercase tracking-[0.16em] text-slate-500">
+                      All Uploaded Images
+                    </p>
+                    <div className="mt-4 space-y-3">
+                      {evidenceFiles.map((file) => {
+                        const previewUrl = getAssetUrl(file.publicUrl);
+                        if (!previewUrl) {
+                          return null;
+                        }
+
+                        const isActive = file.id === activeEvidenceFile.id;
+
+                        return (
+                          <button
+                            key={file.id}
+                            type="button"
+                            className={`flex w-full items-center gap-3 border px-3 py-3 text-left transition ${
+                              isActive
+                                ? 'border-cyan-400/60 bg-cyan-950/20'
+                                : 'border-slate-700/60 bg-slate-950/45 hover:border-slate-500'
+                            }`}
+                            onClick={() =>
+                              setEvidenceModal((current) =>
+                                current
+                                  ? {
+                                      ...current,
+                                      fileId: file.id,
+                                    }
+                                  : current,
+                              )
+                            }
+                          >
+                            <img
+                              src={previewUrl}
+                              alt={file.originalName}
+                              className="h-16 w-20 shrink-0 object-cover"
+                              loading="lazy"
+                            />
+                            <span className="min-w-0">
+                              <span className="block truncate text-xs font-mono text-slate-200">
+                                {file.originalName}
+                              </span>
+                              <span className="mt-1 block text-[11px] font-mono text-slate-500">
+                                {formatFileSize(file.sizeBytes)}
+                              </span>
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="empty-state">
+                <div className="empty-state-title">No Image Evidence</div>
+                <div className="empty-state-description">
+                  This claim does not currently have any uploaded image files available for
+                  preview.
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </Modal>
 
       <Modal
         isOpen={!!decisionModal && !!decisionClaim}

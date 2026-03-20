@@ -190,7 +190,7 @@ export class ClaimsService {
     const updatedClaim = await this.getClaimById(user, claim.id);
     return {
       claim: updatedClaim,
-      files: savedFiles,
+      files: savedFiles.map((file) => this.mapClaimFileForResponse(file)),
       aiJob,
       fraudAssessment,
     };
@@ -198,7 +198,7 @@ export class ClaimsService {
 
   async getClaims(user: RequestUser): Promise<Claim[]> {
     if ([UserRole.ADMIN, UserRole.STAFF].includes(user.role)) {
-      return this.claimsRepository.find({
+      const claims = await this.claimsRepository.find({
         relations: {
           user: true,
           vehicle: true,
@@ -209,9 +209,11 @@ export class ClaimsService {
         },
         order: { createdAt: 'DESC' },
       });
+
+      return this.mapClaimsForResponse(claims);
     }
 
-    return this.claimsRepository.find({
+    const claims = await this.claimsRepository.find({
       where: { userId: user.id },
       relations: {
         vehicle: true,
@@ -222,6 +224,8 @@ export class ClaimsService {
       },
       order: { createdAt: 'DESC' },
     });
+
+    return this.mapClaimsForResponse(claims);
   }
 
   async getClaimById(user: RequestUser, id: number): Promise<Claim> {
@@ -245,7 +249,7 @@ export class ClaimsService {
       throw new ForbiddenException('You cannot access this claim');
     }
 
-    return claim;
+    return this.mapClaimForResponse(claim);
   }
 
   async getStaffReviewQueue(user: RequestUser): Promise<Claim[]> {
@@ -253,7 +257,7 @@ export class ClaimsService {
       throw new ForbiddenException('Only staff/admin can review claims');
     }
 
-    return this.claimsRepository.find({
+    const claims = await this.claimsRepository.find({
       where: [
         { status: ClaimStatus.AI_COMPLETED },
         { status: ClaimStatus.STAFF_REVIEW },
@@ -268,6 +272,8 @@ export class ClaimsService {
       },
       order: { createdAt: 'DESC' },
     });
+
+    return this.mapClaimsForResponse(claims);
   }
 
   async runAiAnalysis(user: RequestUser, claimId: number): Promise<AIJob> {
@@ -512,6 +518,56 @@ export class ClaimsService {
       .toString()
       .padStart(5, '0');
     return `CLM-${Date.now()}-${random}`;
+  }
+
+  private mapClaimsForResponse(claims: Claim[]): Claim[] {
+    return claims.map((claim) => this.mapClaimForResponse(claim));
+  }
+
+  private mapClaimForResponse(claim: Claim): Claim {
+    return {
+      ...claim,
+      files: claim.files?.map((file) => this.mapClaimFileForResponse(file)),
+    } as Claim;
+  }
+
+  private mapClaimFileForResponse(file: ClaimFile): ClaimFile {
+    return {
+      ...file,
+      publicUrl: this.buildClaimFilePublicUrl(file.storagePath),
+    } as ClaimFile;
+  }
+
+  private buildClaimFilePublicUrl(storagePath: string): string | null {
+    if (!storagePath) {
+      return null;
+    }
+
+    const normalizedPath = storagePath.replace(/\\/g, '/');
+
+    if (normalizedPath.startsWith('/uploads/')) {
+      return normalizedPath;
+    }
+
+    if (normalizedPath.startsWith('uploads/')) {
+      return `/${normalizedPath}`;
+    }
+
+    const uploadsIndex = normalizedPath.lastIndexOf('/uploads/');
+    if (uploadsIndex >= 0) {
+      return normalizedPath.slice(uploadsIndex);
+    }
+
+    if (normalizedPath.startsWith('/claims/')) {
+      return `/uploads${normalizedPath}`;
+    }
+
+    if (normalizedPath.startsWith('claims/')) {
+      return `/uploads/${normalizedPath}`;
+    }
+
+    const fileName = normalizedPath.split('/').pop();
+    return fileName ? `/uploads/claims/${fileName}` : null;
   }
 
   private maskAccountNumber(accountNumber: string): string {
