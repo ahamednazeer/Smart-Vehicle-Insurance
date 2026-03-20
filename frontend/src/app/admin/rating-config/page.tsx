@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { api, AdminPolicyRatingConfig } from '@/lib/api';
+import { PageIntro } from '@/components/PageIntro';
 
 function asNumber(value: unknown, fallback: number): number {
   if (typeof value === 'number' && Number.isFinite(value)) {
@@ -36,7 +37,7 @@ export default function RatingConfigPage() {
 
   const [rawConfig, setRawConfig] = useState('');
 
-  async function loadConfig() {
+  const loadConfig = useCallback(async () => {
     try {
       setLoading(true);
       const data = await api.getAdminRatingConfig();
@@ -72,11 +73,11 @@ export default function RatingConfigPage() {
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
 
   useEffect(() => {
-    loadConfig();
-  }, []);
+    void loadConfig();
+  }, [loadConfig]);
 
   async function saveQuickTuning() {
     setError('');
@@ -148,15 +149,15 @@ export default function RatingConfigPage() {
 
   return (
     <div className="space-y-6 animate-slide-up">
-      <div>
-        <h1 className="text-2xl font-chivo font-bold uppercase tracking-wider">Rating Config</h1>
-        <p className="text-slate-400 text-sm font-mono mt-1">
-          Update quote rates without changing code
-        </p>
-      </div>
+      <PageIntro
+        eyebrow="Pricing Engine"
+        title="Rating Config"
+        description="Tune actuarial levers and raw pricing JSON without touching application code."
+        meta={`Version ${record?.version ?? 1}`}
+      />
 
-      {error && <div className="text-sm text-red-400">{error}</div>}
-      {message && <div className="text-sm text-green-400">{message}</div>}
+      {error && <div className="feedback-error">{error}</div>}
+      {message && <div className="feedback-success">{message}</div>}
 
       <div className="card p-6 space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">

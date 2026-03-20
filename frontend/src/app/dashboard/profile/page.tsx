@@ -2,6 +2,7 @@
 
 import React, { FormEvent, useEffect, useState } from 'react';
 import { api, User } from '@/lib/api';
+import { PageIntro } from '@/components/PageIntro';
 import { StatusBadge } from '@/components/StatusBadge';
 
 export default function ProfilePage() {
@@ -50,14 +51,16 @@ export default function ProfilePage() {
 
   return (
     <div className="space-y-6 animate-slide-up">
-      <div>
-        <h1 className="text-2xl font-chivo font-bold uppercase tracking-wider">Profile</h1>
-        <p className="text-slate-400 text-sm font-mono mt-1">Manage your account details</p>
-      </div>
+      <PageIntro
+        eyebrow="Identity"
+        title="Profile"
+        description="Keep your contact details accurate so policy issuance, claim processing, and payout updates stay aligned."
+        meta={user?.email || 'Loading account'}
+      />
 
       <div className="card p-6">
         <div className="flex items-center gap-3 mb-5">
-          <div className="w-12 h-12 rounded-full bg-blue-700 text-white flex items-center justify-center font-bold">
+          <div className="surface-panel flex h-12 w-12 items-center justify-center p-0 font-bold text-white bg-blue-700">
             {user?.name?.charAt(0).toUpperCase() || 'U'}
           </div>
           <div>
@@ -67,8 +70,8 @@ export default function ProfilePage() {
           {user && <StatusBadge status={user.role} className="ml-auto" />}
         </div>
 
-        {error && <div className="mb-3 text-sm text-red-400">{error}</div>}
-        {message && <div className="mb-3 text-sm text-green-400">{message}</div>}
+        {error && <div className="feedback-error mb-3">{error}</div>}
+        {message && <div className="feedback-success mb-3">{message}</div>}
 
         <form className="space-y-4" onSubmit={handleSave}>
           <div>

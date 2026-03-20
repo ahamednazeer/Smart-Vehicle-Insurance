@@ -9,11 +9,13 @@ import { AIReport } from '../ai/ai-report.entity';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { FraudAssessment } from '../fraud/fraud-assessment.entity';
 import { PoliciesModule } from '../policies/policies.module';
+import { UsersModule } from '../users/users.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([User, Policy, Claim, AIReport, FraudAssessment]),
     PoliciesModule,
+    UsersModule,
   ],
   controllers: [AdminController],
   providers: [AdminService, RolesGuard],

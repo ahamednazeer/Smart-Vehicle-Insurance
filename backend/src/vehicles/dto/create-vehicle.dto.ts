@@ -1,6 +1,19 @@
-import { IsInt, IsNotEmpty, IsString, Max, Min } from 'class-validator';
+import {
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsPositive,
+  IsString,
+  Max,
+  Min,
+} from 'class-validator';
 
 export class CreateVehicleDto {
+  @IsOptional()
+  @IsInt()
+  @IsPositive()
+  userId?: number;
+
   @IsNotEmpty()
   @IsString()
   vehicleNumber: string;

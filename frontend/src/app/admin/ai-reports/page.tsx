@@ -2,6 +2,9 @@
 
 import React, { useEffect, useState } from 'react';
 import { api, AIReport } from '@/lib/api';
+import { EmptyState } from '@/components/EmptyState';
+import { PageIntro } from '@/components/PageIntro';
+import { PanelHeader } from '@/components/PanelHeader';
 import { StatusBadge } from '@/components/StatusBadge';
 
 export default function AIReportsPage() {
@@ -25,21 +28,24 @@ export default function AIReportsPage() {
 
   return (
     <div className="space-y-6 animate-slide-up">
-      <div>
-        <h1 className="text-2xl font-chivo font-bold uppercase tracking-wider">AI Reports</h1>
-        <p className="text-slate-400 text-sm font-mono mt-1">Grok damage analysis outputs</p>
-      </div>
+      <PageIntro
+        eyebrow="Automation"
+        title="AI Reports"
+        description="Damage classification, severity estimation, and model output confidence for every analyzed claim."
+        meta={`${reports.length} reports`}
+      />
 
       <div className="card p-0 overflow-hidden">
-        <div className="p-4 border-b border-slate-700/60 flex items-center justify-between">
-          <h3 className="text-lg font-chivo font-bold uppercase tracking-wider">Damage Analysis</h3>
-          <span className="text-xs font-mono text-slate-500">{reports.length} reports</span>
-        </div>
+        <PanelHeader
+          title="Damage Analysis"
+          description="AI-produced damage summaries used during claim review."
+          meta={`${reports.length} reports`}
+        />
 
         {loading ? (
-          <div className="p-6 text-slate-500 font-mono text-sm">Loading reports...</div>
+          <EmptyState title="Loading Reports" description="Fetching AI analysis outputs from the processing queue." />
         ) : reports.length === 0 ? (
-          <div className="p-6 text-slate-500 font-mono text-sm">No AI reports found.</div>
+          <EmptyState title="No AI Reports" description="AI reports will appear after customers upload evidence and analysis completes." />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full">

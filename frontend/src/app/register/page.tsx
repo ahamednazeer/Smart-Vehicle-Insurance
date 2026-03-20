@@ -66,17 +66,18 @@ export default function RegisterPage() {
             <div className="scanlines" />
 
             <div className="relative z-10 w-full max-w-lg mx-4">
-                <div className="bg-slate-900/90 border border-slate-700 rounded-sm p-8 backdrop-blur-md animate-scale-in">
+                <div className="auth-shell auth-shell-wide animate-scale-in">
                     <div className="flex flex-col items-center mb-8">
                         <ShieldCheck size={48} weight="duotone" className="text-blue-400 mb-4" />
-                        <h1 className="text-2xl font-chivo font-bold uppercase tracking-wider text-center">
+                        <p className="page-eyebrow mb-3">Onboarding</p>
+                        <h1 className="auth-title text-center text-2xl">
                             Create Account
                         </h1>
-                        <p className="text-slate-400 text-sm mt-2">Join Smart Vehicle Insurance</p>
+                        <p className="auth-description mt-2 text-center">Create your policyholder account and start using the platform immediately.</p>
                     </div>
 
                     {error && (
-                        <div className="bg-red-950/50 border border-red-800 rounded-sm p-3 mb-4 text-sm text-red-400">
+                        <div className="feedback-error mb-4">
                             {error}
                         </div>
                     )}

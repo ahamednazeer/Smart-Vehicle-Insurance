@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { api, AdminMetrics } from '@/lib/api';
 import { DataCard } from '@/components/DataCard';
+import { PageIntro } from '@/components/PageIntro';
 import { ChartLineUp, CheckCircle, XCircle, Timer } from '@phosphor-icons/react';
 
 const emptyMetrics: AdminMetrics = {
@@ -42,10 +43,12 @@ export default function AnalyticsPage() {
 
   return (
     <div className="space-y-6 animate-slide-up">
-      <div>
-        <h1 className="text-2xl font-chivo font-bold uppercase tracking-wider">Analytics</h1>
-        <p className="text-slate-400 text-sm font-mono mt-1">Operational claim-processing metrics</p>
-      </div>
+      <PageIntro
+        eyebrow="Performance"
+        title="Analytics"
+        description="Operational throughput, approval efficiency, settlement quality, and fraud exposure in one view."
+        meta={`${approvalRate}% approval rate`}
+      />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <DataCard title="Approval Rate" value={`${approvalRate}%`} icon={ChartLineUp} />
@@ -54,22 +57,25 @@ export default function AnalyticsPage() {
         <DataCard title="Pending Staff" value={metrics.pendingReviewClaims} icon={Timer} />
       </div>
 
-      <div className="card p-6 space-y-3">
-        <h3 className="text-lg font-chivo font-bold uppercase tracking-wider">Snapshot</h3>
-        <p className="text-sm text-slate-300">
-          Total claims: <span className="font-mono text-blue-300">{metrics.totalClaims}</span>
-        </p>
-        <p className="text-sm text-slate-300">
-          AI completed claims: <span className="font-mono text-purple-300">{metrics.aiCompletedClaims}</span>
-        </p>
-        <p className="text-sm text-slate-300">
-          Average settlement amount:{' '}
-          <span className="font-mono text-green-300">₹{metrics.averageSettlement.toLocaleString()}</span>
-        </p>
-        <p className="text-sm text-slate-300">
-          High-risk claims:{' '}
-          <span className="font-mono text-orange-300">{metrics.highRiskClaims}</span>
-        </p>
+      <div className="card p-6">
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          <div className="surface-panel">
+            <p className="text-[11px] font-mono uppercase tracking-[0.16em] text-slate-500">Total Claims</p>
+            <p className="mt-2 text-2xl font-mono text-blue-300">{metrics.totalClaims}</p>
+          </div>
+          <div className="surface-panel">
+            <p className="text-[11px] font-mono uppercase tracking-[0.16em] text-slate-500">AI Completed</p>
+            <p className="mt-2 text-2xl font-mono text-violet-300">{metrics.aiCompletedClaims}</p>
+          </div>
+          <div className="surface-panel">
+            <p className="text-[11px] font-mono uppercase tracking-[0.16em] text-slate-500">Average Settlement</p>
+            <p className="mt-2 text-2xl font-mono text-emerald-300">₹{metrics.averageSettlement.toLocaleString()}</p>
+          </div>
+          <div className="surface-panel">
+            <p className="text-[11px] font-mono uppercase tracking-[0.16em] text-slate-500">High-Risk Claims</p>
+            <p className="mt-2 text-2xl font-mono text-orange-300">{metrics.highRiskClaims}</p>
+          </div>
+        </div>
       </div>
     </div>
   );

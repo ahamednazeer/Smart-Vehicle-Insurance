@@ -1,7 +1,10 @@
 'use client';
 
-import React, { FormEvent, useEffect, useState } from 'react';
+import React, { FormEvent, useCallback, useEffect, useState } from 'react';
 import { api, Vehicle } from '@/lib/api';
+import { EmptyState } from '@/components/EmptyState';
+import { PageIntro } from '@/components/PageIntro';
+import { PanelHeader } from '@/components/PanelHeader';
 
 const initialVehicle = {
   vehicleNumber: '',
@@ -18,7 +21,7 @@ export default function VehiclesPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  async function loadVehicles() {
+  const loadVehicles = useCallback(async () => {
     try {
       setLoading(true);
       const data = await api.getVehicles();
@@ -29,11 +32,11 @@ export default function VehiclesPage() {
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
 
   useEffect(() => {
-    loadVehicles();
-  }, []);
+    void loadVehicles();
+  }, [loadVehicles]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -60,14 +63,19 @@ export default function VehiclesPage() {
 
   return (
     <div className="space-y-6 animate-slide-up">
-      <div>
-        <h1 className="text-2xl font-chivo font-bold uppercase tracking-wider">My Vehicles</h1>
-        <p className="text-slate-400 text-sm font-mono mt-1">Register and manage insured vehicles</p>
-      </div>
+      <PageIntro
+        eyebrow="Garage"
+        title="My Vehicles"
+        description="Keep your vehicle registry accurate so quoting, policy issuance, and claims stay tied to the right registration."
+        meta={`${vehicles.length} vehicles`}
+      />
 
       <div className="card p-6">
-        <h2 className="text-lg font-chivo font-bold uppercase tracking-wider mb-4">Add Vehicle</h2>
-        {error && <div className="mb-3 text-sm text-red-400">{error}</div>}
+        <div className="mb-4">
+          <h2 className="text-lg font-chivo font-bold uppercase tracking-wider">Add Vehicle</h2>
+          <p className="text-xs font-mono text-slate-500 mt-1">Registration numbers should match your insured records exactly.</p>
+        </div>
+        {error && <div className="feedback-error mb-3">{error}</div>}
         <form className="grid grid-cols-1 md:grid-cols-2 gap-4" onSubmit={handleSubmit}>
           <input
             className="input-modern"
@@ -117,14 +125,15 @@ export default function VehiclesPage() {
       </div>
 
       <div className="card p-0 overflow-hidden">
-        <div className="p-4 border-b border-slate-700/60 flex items-center justify-between">
-          <h3 className="text-lg font-chivo font-bold uppercase tracking-wider">Vehicle List</h3>
-          <span className="text-xs text-slate-500 font-mono">{vehicles.length} total</span>
-        </div>
+        <PanelHeader
+          title="Vehicle List"
+          description="Vehicles currently linked to your account."
+          meta={`${vehicles.length} total`}
+        />
         {loading ? (
-          <div className="p-6 text-slate-500 font-mono text-sm">Loading vehicles...</div>
+          <EmptyState title="Loading Vehicles" description="Pulling your current vehicle registry." />
         ) : vehicles.length === 0 ? (
-          <div className="p-6 text-slate-500 font-mono text-sm">No vehicles registered yet.</div>
+          <EmptyState title="No Vehicles Registered" description="Add your first vehicle to start quoting and policy purchase." />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full">

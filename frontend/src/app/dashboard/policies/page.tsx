@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   api,
   Policy,
@@ -8,6 +8,9 @@ import {
   PolicyQuoteResponse,
   Vehicle,
 } from '@/lib/api';
+import { EmptyState } from '@/components/EmptyState';
+import { PageIntro } from '@/components/PageIntro';
+import { PanelHeader } from '@/components/PanelHeader';
 import { StatusBadge } from '@/components/StatusBadge';
 
 const ADD_ON_OPTIONS: Array<{ value: PolicyAddOn; label: string }> = [
@@ -35,7 +38,7 @@ export default function PoliciesPage() {
   const [error, setError] = useState('');
   const [processing, setProcessing] = useState(false);
 
-  async function loadData() {
+  const loadData = useCallback(async () => {
     try {
       setLoading(true);
       const [vehicleList, policyList] = await Promise.all([
@@ -53,11 +56,11 @@ export default function PoliciesPage() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [selectedVehicleId]);
 
   useEffect(() => {
-    loadData();
-  }, []);
+    void loadData();
+  }, [loadData]);
 
   const buildQuotePayload = (vehicleId: number) => {
     const payload: {
@@ -132,18 +135,23 @@ export default function PoliciesPage() {
 
   return (
     <div className="space-y-6 animate-slide-up">
-      <div>
-        <h1 className="text-2xl font-chivo font-bold uppercase tracking-wider">My Policies</h1>
-        <p className="text-slate-400 text-sm font-mono mt-1">IDV-based actuarial quote and purchase flow</p>
-      </div>
+      <PageIntro
+        eyebrow="Coverage"
+        title="My Policies"
+        description="Quote, compare, and purchase cover with actuarial pricing inputs and policy history in one workspace."
+        meta={`${policies.length} policies`}
+      />
 
       <div className="card p-6 space-y-4">
-        <h2 className="text-lg font-chivo font-bold uppercase tracking-wider">Buy New Policy</h2>
-        {error && <div className="text-sm text-red-400">{error}</div>}
+        <div>
+          <h2 className="text-lg font-chivo font-bold uppercase tracking-wider">Buy New Policy</h2>
+          <p className="text-xs font-mono text-slate-500 mt-1">Adjust NCB, IDV, deductible, and tenure before purchase.</p>
+        </div>
+        {error && <div className="feedback-error">{error}</div>}
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
           <div>
-            <label className="block text-xs font-mono text-slate-500 mb-1 uppercase">Vehicle</label>
+            <label className="field-label">Vehicle</label>
             <select
               className="input-modern"
               value={selectedVehicleId ?? ''}
@@ -160,7 +168,7 @@ export default function PoliciesPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-mono text-slate-500 mb-1 uppercase">Zone</label>
+            <label className="field-label">Zone</label>
             <select
               className="input-modern"
               value={registrationZone}
@@ -173,7 +181,7 @@ export default function PoliciesPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-mono text-slate-500 mb-1 uppercase">Policy Tenure</label>
+            <label className="field-label">Policy Tenure</label>
             <select
               className="input-modern"
               value={policyTenureYears}
@@ -188,7 +196,7 @@ export default function PoliciesPage() {
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
           <div>
-            <label className="block text-xs font-mono text-slate-500 mb-1 uppercase">NCB %</label>
+            <label className="field-label">NCB %</label>
             <input
               className="input-modern"
               type="number"
@@ -200,7 +208,7 @@ export default function PoliciesPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-mono text-slate-500 mb-1 uppercase">Driver Age</label>
+            <label className="field-label">Driver Age</label>
             <input
               className="input-modern"
               type="number"
@@ -212,7 +220,7 @@ export default function PoliciesPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-mono text-slate-500 mb-1 uppercase">Custom IDV (Optional)</label>
+            <label className="field-label">Custom IDV</label>
             <input
               className="input-modern"
               type="number"
@@ -224,7 +232,7 @@ export default function PoliciesPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-mono text-slate-500 mb-1 uppercase">Deductible (Optional)</label>
+            <label className="field-label">Deductible</label>
             <input
               className="input-modern"
               type="number"
@@ -237,12 +245,12 @@ export default function PoliciesPage() {
         </div>
 
         <div>
-          <p className="text-xs font-mono text-slate-500 uppercase mb-2">Add-ons</p>
+          <p className="field-label mb-2">Add-ons</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
             {ADD_ON_OPTIONS.map((option) => (
               <label
                 key={option.value}
-                className="flex items-center gap-2 p-2 border border-slate-700 rounded-sm bg-slate-900/40 text-sm cursor-pointer"
+                className="surface-panel flex items-center gap-2 p-3 text-sm cursor-pointer"
               >
                 <input
                   type="checkbox"
@@ -270,54 +278,64 @@ export default function PoliciesPage() {
         </div>
 
         {quote && (
-          <div className="space-y-4 bg-slate-900/50 border border-slate-700/50 rounded-sm p-4">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div>
-                <p className="text-xs text-slate-500 uppercase font-mono">Premium</p>
-                <p className="text-xl font-bold text-slate-100">₹{quote.premiumAmount.toLocaleString()}</p>
+          <div className="card space-y-4 p-4">
+            <div className="info-grid">
+              <div className="info-tile">
+                <p className="info-kicker">Premium</p>
+                <p className="info-value text-xl">₹{quote.premiumAmount.toLocaleString()}</p>
               </div>
-              <div>
-                <p className="text-xs text-slate-500 uppercase font-mono">Coverage</p>
-                <p className="text-xl font-bold text-green-400">₹{quote.coverageAmount.toLocaleString()}</p>
+              <div className="info-tile">
+                <p className="info-kicker">Coverage</p>
+                <p className="info-value text-xl text-green-400">₹{quote.coverageAmount.toLocaleString()}</p>
               </div>
-              <div>
-                <p className="text-xs text-slate-500 uppercase font-mono">IDV Used</p>
-                <p className="text-xl font-bold text-blue-300">₹{quote.factors.idv.toLocaleString()}</p>
-                <p className="text-xs text-slate-500 font-mono">
-                  Estimated: ₹{quote.factors.estimatedIdv.toLocaleString()}
-                </p>
+              <div className="info-tile">
+                <p className="info-kicker">IDV Used</p>
+                <p className="info-value text-xl text-blue-300">₹{quote.factors.idv.toLocaleString()}</p>
+                <p className="info-caption">Estimated: ₹{quote.factors.estimatedIdv.toLocaleString()}</p>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs font-mono text-slate-400">
-              <div>Market: <span className="text-slate-200">{quote.factors.market}</span></div>
-              <div>Segment: <span className="text-slate-200">{quote.factors.segment.replace('_', ' ')}</span></div>
-              <div>NCB Applied: <span className="text-green-300">{quote.factors.ncbAppliedPercent}%</span></div>
-              <div>Currency: <span className="text-slate-200">{quote.factors.currency}</span></div>
+            <div className="info-grid">
+              <div className="info-tile">
+                <p className="info-kicker">Market</p>
+                <p className="info-value text-sm">{quote.factors.market}</p>
+              </div>
+              <div className="info-tile">
+                <p className="info-kicker">Segment</p>
+                <p className="info-value text-sm">{quote.factors.segment.replace('_', ' ')}</p>
+              </div>
+              <div className="info-tile">
+                <p className="info-kicker">NCB Applied</p>
+                <p className="info-value text-sm text-green-300">{quote.factors.ncbAppliedPercent}%</p>
+              </div>
+              <div className="info-tile">
+                <p className="info-kicker">Currency</p>
+                <p className="info-value text-sm">{quote.factors.currency}</p>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-sm">
-              <div className="border border-slate-700/50 rounded-sm p-3">
+              <div className="info-tile">
                 <p className="text-slate-500 text-xs font-mono uppercase">Own Damage Net</p>
                 <p className="text-slate-200 font-mono">₹{quote.breakdown.ownDamageNet.toLocaleString()}</p>
               </div>
-              <div className="border border-slate-700/50 rounded-sm p-3">
+              <div className="info-tile">
                 <p className="text-slate-500 text-xs font-mono uppercase">Third Party</p>
                 <p className="text-slate-200 font-mono">₹{quote.breakdown.thirdPartyPremium.toLocaleString()}</p>
               </div>
-              <div className="border border-slate-700/50 rounded-sm p-3">
+              <div className="info-tile">
                 <p className="text-slate-500 text-xs font-mono uppercase">Add-ons</p>
                 <p className="text-slate-200 font-mono">₹{quote.breakdown.addOnsPremium.toLocaleString()}</p>
               </div>
-              <div className="border border-slate-700/50 rounded-sm p-3">
+              <div className="info-tile">
                 <p className="text-slate-500 text-xs font-mono uppercase">NCB Discount</p>
                 <p className="text-green-300 font-mono">-₹{quote.breakdown.noClaimBonusDiscount.toLocaleString()}</p>
               </div>
-              <div className="border border-slate-700/50 rounded-sm p-3">
+              <div className="info-tile">
                 <p className="text-slate-500 text-xs font-mono uppercase">Long-term Discount</p>
                 <p className="text-green-300 font-mono">-₹{quote.breakdown.longTermDiscount.toLocaleString()}</p>
               </div>
-              <div className="border border-slate-700/50 rounded-sm p-3">
+              <div className="info-tile">
                 <p className="text-slate-500 text-xs font-mono uppercase">GST</p>
                 <p className="text-slate-200 font-mono">₹{quote.breakdown.gst.toLocaleString()}</p>
               </div>
@@ -327,15 +345,16 @@ export default function PoliciesPage() {
       </div>
 
       <div className="card p-0 overflow-hidden">
-        <div className="p-4 border-b border-slate-700/60 flex items-center justify-between">
-          <h3 className="text-lg font-chivo font-bold uppercase tracking-wider">Policy History</h3>
-          <span className="text-xs text-slate-500 font-mono">{policies.length} total</span>
-        </div>
+        <PanelHeader
+          title="Policy History"
+          description="Purchased policy records with active cover status and premium details."
+          meta={`${policies.length} total`}
+        />
 
         {loading ? (
-          <div className="p-6 text-slate-500 font-mono text-sm">Loading policies...</div>
+          <EmptyState title="Loading Policies" description="Preparing your purchased policy history." />
         ) : policies.length === 0 ? (
-          <div className="p-6 text-slate-500 font-mono text-sm">No policies found.</div>
+          <EmptyState title="No Policies Yet" description="Quote and purchase a policy once you have a vehicle registered." />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full">

@@ -2,6 +2,9 @@
 
 import React, { useEffect, useState } from 'react';
 import { api, FraudAssessment } from '@/lib/api';
+import { EmptyState } from '@/components/EmptyState';
+import { PageIntro } from '@/components/PageIntro';
+import { PanelHeader } from '@/components/PanelHeader';
 import { StatusBadge } from '@/components/StatusBadge';
 
 export default function FraudAssessmentsPage() {
@@ -25,21 +28,24 @@ export default function FraudAssessmentsPage() {
 
   return (
     <div className="space-y-6 animate-slide-up">
-      <div>
-        <h1 className="text-2xl font-chivo font-bold uppercase tracking-wider">Fraud Assessments</h1>
-        <p className="text-slate-400 text-sm font-mono mt-1">Risk scoring for claims</p>
-      </div>
+      <PageIntro
+        eyebrow="Risk Engine"
+        title="Fraud Assessments"
+        description="Claim-level fraud scoring, triggered signals, and reviewer-facing risk summaries."
+        meta={`${assessments.length} assessments`}
+      />
 
       <div className="card p-0 overflow-hidden">
-        <div className="p-4 border-b border-slate-700/60 flex items-center justify-between">
-          <h3 className="text-lg font-chivo font-bold uppercase tracking-wider">Assessments</h3>
-          <span className="text-xs font-mono text-slate-500">{assessments.length} total</span>
-        </div>
+        <PanelHeader
+          title="Assessments"
+          description="Prioritized fraud scoring output used during manual review."
+          meta={`${assessments.length} total`}
+        />
 
         {loading ? (
-          <div className="p-6 text-slate-500 font-mono text-sm">Loading assessments...</div>
+          <EmptyState title="Loading Assessments" description="Collecting fraud scores and triggered signals." />
         ) : assessments.length === 0 ? (
-          <div className="p-6 text-slate-500 font-mono text-sm">No fraud assessments found.</div>
+          <EmptyState title="No Assessments" description="Fraud assessments will show up once claims start flowing through the rules engine." />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full">

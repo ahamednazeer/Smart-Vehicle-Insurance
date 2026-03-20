@@ -44,7 +44,7 @@ export default function LoginPage() {
         style={{ backgroundImage: 'linear-gradient(to bottom right, #0f172a, #1e293b)' }}
       >
         <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm" />
-        <div className="relative z-10 text-center space-y-4">
+      <div className="relative z-10 text-center space-y-4">
           <ShieldCheck size={48} className="text-blue-500 animate-pulse mx-auto" />
           <div className="text-slate-500 font-mono text-sm animate-pulse">VERIFYING SESSION...</div>
         </div>
@@ -82,17 +82,18 @@ export default function LoginPage() {
       <div className="scanlines" />
 
       <div className="relative z-10 w-full max-w-md mx-4">
-        <div className="bg-slate-900/90 border border-slate-700 rounded-sm p-8 backdrop-blur-md animate-scale-in">
+        <div className="auth-shell animate-scale-in">
           <div className="flex flex-col items-center mb-8">
             <ShieldCheck size={48} weight="duotone" className="text-blue-400 mb-4" />
-            <h1 className="text-3xl font-chivo font-bold uppercase tracking-wider text-center">
+            <p className="page-eyebrow mb-3">Access</p>
+            <h1 className="auth-title text-center">
               Smart Vehicle Insurance
             </h1>
-            <p className="text-slate-400 text-sm mt-2">AI-Powered Claims & Policy Platform</p>
+            <p className="auth-description mt-2 text-center">AI-powered claims, policy control, and review operations in one system.</p>
           </div>
 
           {error && (
-            <div className="bg-red-950/50 border border-red-800 rounded-sm p-3 mb-4 text-sm text-red-400">
+            <div className="feedback-error mb-4">
               {error}
             </div>
           )}

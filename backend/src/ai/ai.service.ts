@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { promises as fs } from 'fs';
+import sharp from 'sharp';
 import { DamageSeverity } from './ai-report.entity';
 
 export interface ClaimFileInput {
@@ -89,12 +90,15 @@ export class AIService {
           continue;
         }
 
-        const buffer = await fs.readFile(file.storagePath);
-        const base64 = buffer.toString('base64');
+        const imageUrl = await this.buildGroqImageDataUrl(file, maxImageBytes);
+        if (!imageUrl) {
+          continue;
+        }
+
         content.push({
           type: 'image_url',
           image_url: {
-            url: `data:${file.mimeType};base64,${base64}`,
+            url: imageUrl,
           },
         });
         attachedImageCount += 1;
@@ -102,7 +106,7 @@ export class AIService {
 
       if (attachedImageCount === 0) {
         throw new Error(
-          'No supported image could be attached for Groq analysis. Upload image files and retry.',
+          'No Groq-compatible image could be prepared for analysis. Upload JPG/PNG photos or re-upload unsupported/corrupt images and retry.',
         );
       }
 
@@ -211,5 +215,52 @@ export class AIService {
     if (value === DamageSeverity.MODERATE) return DamageSeverity.MODERATE;
     if (value === DamageSeverity.SEVERE) return DamageSeverity.SEVERE;
     throw new Error(`Groq response missing valid "${fieldName}"`);
+  }
+
+  private async buildGroqImageDataUrl(
+    file: ClaimFileInput,
+    maxImageBytes: number,
+  ): Promise<string | null> {
+    try {
+      const buffer = await fs.readFile(file.storagePath);
+      const maxDimension = Math.max(
+        512,
+        Number(process.env.GROQ_IMAGE_MAX_DIMENSION ?? 2048),
+      );
+      const jpegQuality = Math.min(
+        95,
+        Math.max(40, Number(process.env.GROQ_IMAGE_JPEG_QUALITY ?? 82)),
+      );
+
+      const normalized = await sharp(buffer, { animated: false })
+        .rotate()
+        .resize({
+          width: maxDimension,
+          height: maxDimension,
+          fit: 'inside',
+          withoutEnlargement: true,
+        })
+        .flatten({ background: '#ffffff' })
+        .jpeg({
+          quality: jpegQuality,
+          mozjpeg: true,
+        })
+        .toBuffer();
+
+      if (normalized.length > maxImageBytes) {
+        this.logger.warn(
+          `Skipping image ${file.originalName}: normalized JPEG ${normalized.length} bytes exceeds ${maxImageBytes}`,
+        );
+        return null;
+      }
+
+      return `data:image/jpeg;base64,${normalized.toString('base64')}`;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Unknown image normalization error';
+      this.logger.warn(
+        `Skipping image ${file.originalName}: unable to normalize for Groq (${message})`,
+      );
+      return null;
+    }
   }
 }

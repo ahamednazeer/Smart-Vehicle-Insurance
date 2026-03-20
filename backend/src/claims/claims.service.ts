@@ -20,6 +20,7 @@ import { AIQueueService } from '../ai/ai-queue.service';
 import { AIJob } from '../ai/ai-job.entity';
 import { FraudService } from '../fraud/fraud.service';
 import { FraudAssessment, FraudRiskLevel } from '../fraud/fraud-assessment.entity';
+import { VehiclesService } from '../vehicles/vehicles.service';
 
 interface UploadedFile {
   path: string;
@@ -37,44 +38,14 @@ export class ClaimsService {
     private readonly claimFilesRepository: Repository<ClaimFile>,
     @InjectRepository(Policy)
     private readonly policiesRepository: Repository<Policy>,
-    @InjectRepository(Vehicle)
-    private readonly vehiclesRepository: Repository<Vehicle>,
     private readonly aiQueueService: AIQueueService,
     private readonly notificationsService: NotificationsService,
     private readonly fraudService: FraudService,
+    private readonly vehiclesService: VehiclesService,
   ) {}
 
   async createClaim(user: RequestUser, dto: CreateClaimDto): Promise<Claim> {
-    const policy = await this.policiesRepository.findOne({
-      where: { id: dto.policyId },
-    });
-
-    if (!policy) {
-      throw new NotFoundException('Policy not found');
-    }
-
-    if (policy.status !== PolicyStatus.ACTIVE) {
-      throw new BadRequestException('Only active policies can create claims');
-    }
-
-    if (policy.vehicleId !== dto.vehicleId) {
-      throw new BadRequestException('Policy does not belong to this vehicle');
-    }
-
-    const vehicle = await this.vehiclesRepository.findOne({
-      where: { id: dto.vehicleId },
-    });
-
-    if (!vehicle) {
-      throw new NotFoundException('Vehicle not found');
-    }
-
-    if (
-      user.role === UserRole.CUSTOMER &&
-      (policy.userId !== user.id || vehicle.userId !== user.id)
-    ) {
-      throw new ForbiddenException('You can only create claim for your own policy');
-    }
+    const { policy, vehicle } = await this.resolveClaimTarget(user, dto);
 
     const claim = this.claimsRepository.create({
       claimNumber: this.generateClaimNumber(),
@@ -91,6 +62,73 @@ export class ClaimsService {
     await this.fraudService.assessClaim(saved.id);
 
     return this.getClaimById(user, saved.id);
+  }
+
+  private async resolveClaimTarget(
+    user: RequestUser,
+    dto: CreateClaimDto,
+  ): Promise<{ policy: Policy; vehicle: Vehicle }> {
+    if (dto.registrationNumber?.trim()) {
+      const vehicle = await this.vehiclesService.findOneByRegistrationForUser(
+        user,
+        dto.registrationNumber,
+      );
+      const policy = await this.findActivePolicyForVehicle(vehicle.id);
+
+      if (!policy) {
+        throw new BadRequestException(
+          'No active policy found for this registration number',
+        );
+      }
+
+      if (user.role === UserRole.CUSTOMER && policy.userId !== user.id) {
+        throw new ForbiddenException('You can only create claim for your own policy');
+      }
+
+      return { policy, vehicle };
+    }
+
+    if (!dto.vehicleId || !dto.policyId) {
+      throw new BadRequestException(
+        'Enter a registration number or select both vehicle and policy',
+      );
+    }
+
+    const vehicle = await this.vehiclesService.findOneForUser(user, dto.vehicleId);
+    const policy = await this.policiesRepository.findOne({
+      where: { id: dto.policyId },
+    });
+
+    if (!policy) {
+      throw new NotFoundException('Policy not found');
+    }
+
+    if (policy.status !== PolicyStatus.ACTIVE) {
+      throw new BadRequestException('Only active policies can create claims');
+    }
+
+    if (policy.vehicleId !== vehicle.id) {
+      throw new BadRequestException('Policy does not belong to this vehicle');
+    }
+
+    if (user.role === UserRole.CUSTOMER && policy.userId !== user.id) {
+      throw new ForbiddenException('You can only create claim for your own policy');
+    }
+
+    return { policy, vehicle };
+  }
+
+  private async findActivePolicyForVehicle(vehicleId: number): Promise<Policy | null> {
+    const activePolicies = await this.policiesRepository.find({
+      where: {
+        vehicleId,
+        status: PolicyStatus.ACTIVE,
+      },
+      order: { createdAt: 'DESC' },
+      take: 1,
+    });
+
+    return activePolicies[0] ?? null;
   }
 
   async addClaimFiles(

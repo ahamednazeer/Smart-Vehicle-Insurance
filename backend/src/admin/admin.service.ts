@@ -1,11 +1,13 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { User } from '../users/user.entity';
+import { User, UserRole } from '../users/user.entity';
 import { Policy, PolicyStatus } from '../policies/policy.entity';
 import { Claim, ClaimStatus } from '../claims/claim.entity';
 import { AIReport } from '../ai/ai-report.entity';
 import { FraudAssessment, FraudRiskLevel } from '../fraud/fraud-assessment.entity';
+import { UsersService } from '../users/users.service';
+import { CreateAdminUserDto } from './dto/create-admin-user.dto';
 
 @Injectable()
 export class AdminService {
@@ -20,6 +22,7 @@ export class AdminService {
     private readonly aiReportsRepository: Repository<AIReport>,
     @InjectRepository(FraudAssessment)
     private readonly fraudAssessmentsRepository: Repository<FraudAssessment>,
+    private readonly usersService: UsersService,
   ) {}
 
   async getMetrics() {
@@ -88,6 +91,26 @@ export class AdminService {
 
   async listUsers(): Promise<User[]> {
     return this.usersRepository.find({ order: { createdAt: 'DESC' } });
+  }
+
+  async createUser(dto: CreateAdminUserDto): Promise<Omit<User, 'password'>> {
+    const normalizedEmail = dto.email.trim().toLowerCase();
+    const existingUser = await this.usersRepository.findOne({
+      where: { email: normalizedEmail },
+    });
+
+    if (existingUser) {
+      throw new ConflictException('Email already registered');
+    }
+
+    const user = await this.usersService.create({
+      ...dto,
+      email: normalizedEmail,
+      role: dto.role ?? UserRole.CUSTOMER,
+    });
+
+    const { password, ...safeUser } = user;
+    return safeUser;
   }
 
   async listPolicies(): Promise<Policy[]> {

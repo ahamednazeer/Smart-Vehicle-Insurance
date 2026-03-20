@@ -40,8 +40,9 @@ export function StatusBadge({ status, className = '' }: StatusBadgeProps) {
 
     return (
         <span
-            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono uppercase tracking-wider border ${style} ${className}`}
+            className={`inline-flex items-center gap-2 px-2.5 py-1 text-[10px] font-mono uppercase tracking-[0.18em] border ${style} ${className}`}
         >
+            <span className="h-1.5 w-1.5 bg-current" />
             {status.replace(/_/g, ' ')}
         </span>
     );

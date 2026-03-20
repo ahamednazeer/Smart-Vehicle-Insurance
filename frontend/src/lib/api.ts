@@ -21,6 +21,7 @@ export interface Vehicle {
   model: string;
   year: number;
   vehicleType: string;
+  user?: User;
   createdAt: string;
   updatedAt: string;
 }
@@ -279,6 +280,7 @@ class ApiClient {
   ): Promise<T> {
     const token = this.getToken();
     const bodyIsFormData = options.body instanceof FormData;
+    const method = (options.method ?? 'GET').toUpperCase();
 
     const headers: Record<string, string> = {
       ...((options.headers as Record<string, string>) || {}),
@@ -294,7 +296,9 @@ class ApiClient {
 
     const response = await fetch(`${API_BASE}${endpoint}`, {
       ...options,
+      method,
       headers,
+      cache: options.cache ?? (method === 'GET' ? 'no-store' : undefined),
     });
 
     if (response.status === 401 && allowRetry && this.canUseRefreshFlow(endpoint)) {
@@ -423,6 +427,7 @@ class ApiClient {
   }
 
   async createVehicle(payload: {
+    userId?: number;
     vehicleNumber: string;
     manufacturer: string;
     model: string;
@@ -484,8 +489,9 @@ class ApiClient {
   }
 
   async createClaim(payload: {
-    vehicleId: number;
-    policyId: number;
+    vehicleId?: number;
+    policyId?: number;
+    registrationNumber?: string;
     accidentAt: string;
     accidentLocation: string;
     description: string;
@@ -586,6 +592,20 @@ class ApiClient {
 
   async getAdminUsers(): Promise<User[]> {
     return this.request<User[]>('/api/admin/users');
+  }
+
+  async createAdminUser(payload: {
+    name: string;
+    email: string;
+    phone: string;
+    password: string;
+    address?: string;
+    role?: User['role'];
+  }): Promise<User> {
+    return this.request<User>('/api/admin/users', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
   }
 
   async getAdminPolicies(): Promise<Policy[]> {

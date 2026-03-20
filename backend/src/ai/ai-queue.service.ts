@@ -104,7 +104,7 @@ export class AIQueueService implements OnModuleInit, OnModuleDestroy {
         const message =
           error instanceof Error ? error.message : 'Unknown AI processing error';
 
-        if (job.attempts >= job.maxAttempts) {
+        if (!this.isRetryableError(message) || job.attempts >= job.maxAttempts) {
           job.status = AIJobStatus.FAILED;
           job.lastError = message;
           job.finishedAt = new Date();
@@ -127,5 +127,21 @@ export class AIQueueService implements OnModuleInit, OnModuleDestroy {
   private getRetryDelay(attempt: number): number {
     const baseDelayMs = Number(process.env.AI_QUEUE_RETRY_MS ?? 15000);
     return Math.min(120000, baseDelayMs * attempt);
+  }
+
+  private isRetryableError(message: string): boolean {
+    const normalized = message.toLowerCase();
+
+    if (normalized.includes('groq api failed (400)')) {
+      return false;
+    }
+
+    return ![
+      'invalid image data',
+      'no groq-compatible image could be prepared',
+      'upload evidence files before ai analysis',
+      'claim is not in analyzable state',
+      'claim not found',
+    ].some((marker) => normalized.includes(marker));
   }
 }

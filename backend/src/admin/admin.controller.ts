@@ -1,4 +1,12 @@
-import { Body, Controller, Get, Patch, Request, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Patch,
+  Post,
+  Request,
+  UseGuards,
+} from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
@@ -7,6 +15,7 @@ import { AdminService } from './admin.service';
 import { RequestUser } from '../common/types/request-user';
 import { PolicyRatingConfigService } from '../policies/policy-rating-config.service';
 import { UpdatePolicyRatingConfigDto } from '../policies/dto/update-policy-rating-config.dto';
+import { CreateAdminUserDto } from './dto/create-admin-user.dto';
 
 @Controller('api/admin')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -26,6 +35,12 @@ export class AdminController {
   @Roles(UserRole.ADMIN)
   async listUsers() {
     return this.adminService.listUsers();
+  }
+
+  @Post('users')
+  @Roles(UserRole.ADMIN)
+  async createUser(@Body() dto: CreateAdminUserDto) {
+    return this.adminService.createUser(dto);
   }
 
   @Get('policies')

@@ -1,8 +1,11 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DataCard } from '@/components/DataCard';
 import { StatusBadge } from '@/components/StatusBadge';
+import { EmptyState } from '@/components/EmptyState';
+import { PageIntro } from '@/components/PageIntro';
+import { PanelHeader } from '@/components/PanelHeader';
 import {
   Users,
   FileText,
@@ -11,6 +14,23 @@ import {
   ChartLineUp,
 } from '@phosphor-icons/react';
 import { api, AdminMetrics, Claim } from '@/lib/api';
+
+const DASHBOARD_AUTO_REFRESH_MS = 5000;
+const ADMIN_AUTO_REFRESH_STATUSES: Claim['status'][] = [
+  'CREATED',
+  'AI_PROCESSING',
+  'AI_COMPLETED',
+  'STAFF_REVIEW',
+  'APPROVED',
+  'BANK_DETAILS_PENDING',
+  'BANK_DETAILS_SUBMITTED',
+];
+
+function formatDate(dateString: string): string {
+  const date = new Date(dateString);
+  if (Number.isNaN(date.getTime())) return dateString;
+  return date.toLocaleString();
+}
 
 const initialMetrics: AdminMetrics = {
   totalUsers: 0,
@@ -30,32 +50,91 @@ export default function AdminDashboard() {
   const [metrics, setMetrics] = useState<AdminMetrics>(initialMetrics);
   const [claims, setClaims] = useState<Claim[]>([]);
   const [loading, setLoading] = useState(true);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const backgroundRefreshInFlight = useRef(false);
 
-  useEffect(() => {
-    async function fetchData() {
-      try {
-        const [metricsData, claimsData] = await Promise.all([
-          api.getAdminMetrics(),
-          api.getAdminClaims(),
-        ]);
-        setMetrics(metricsData);
-        setClaims(claimsData.slice(0, 8));
-      } catch (err) {
-        console.error('Failed to fetch admin data', err);
-      } finally {
+  const fetchData = useCallback(async (options?: { background?: boolean }) => {
+    const background = options?.background ?? false;
+    if (background && backgroundRefreshInFlight.current) {
+      return;
+    }
+
+    try {
+      if (background) {
+        backgroundRefreshInFlight.current = true;
+        setIsRefreshing(true);
+      }
+
+      const [metricsData, claimsData] = await Promise.all([
+        api.getAdminMetrics(),
+        api.getAdminClaims(),
+      ]);
+      setMetrics(metricsData);
+      setClaims(claimsData.slice(0, 8));
+      setLastSyncedAt(new Date().toISOString());
+    } catch (err) {
+      console.error('Failed to fetch admin data', err);
+    } finally {
+      if (background) {
+        backgroundRefreshInFlight.current = false;
+        setIsRefreshing(false);
+      } else {
         setLoading(false);
       }
     }
-
-    fetchData();
   }, []);
+
+  useEffect(() => {
+    void fetchData();
+  }, [fetchData]);
+
+  const shouldAutoRefresh = useMemo(
+    () =>
+      metrics.pendingReviewClaims > 0 ||
+      metrics.totalClaims !== metrics.completedClaims + metrics.rejectedClaims ||
+      claims.some((claim) => ADMIN_AUTO_REFRESH_STATUSES.includes(claim.status)),
+    [claims, metrics],
+  );
+
+  useEffect(() => {
+    if (!shouldAutoRefresh) {
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') {
+        return;
+      }
+
+      void fetchData({ background: true });
+    }, DASHBOARD_AUTO_REFRESH_MS);
+
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, [fetchData, shouldAutoRefresh]);
 
   return (
     <div className="space-y-6 animate-slide-up">
-      <div>
-        <h1 className="text-2xl font-chivo font-bold uppercase tracking-wider">Admin Overview</h1>
-        <p className="text-slate-400 text-sm font-mono mt-1">System monitoring and operational control</p>
-      </div>
+      <PageIntro
+        eyebrow="Control Room"
+        title="Admin Overview"
+        description="System monitoring, underwriting oversight, and live claims operations from one command surface."
+        meta={
+          <div className="space-y-1">
+            <div>{claims.length} recent claims in view</div>
+            <div className="text-[10px] tracking-normal normal-case text-slate-500">
+              {isRefreshing
+                ? 'Syncing overview...'
+                : shouldAutoRefresh
+                  ? 'Auto-sync every 5s'
+                  : 'Sync idle'}
+              {lastSyncedAt ? ` • ${formatDate(lastSyncedAt)}` : ''}
+            </div>
+          </div>
+        }
+      />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <DataCard title="Total Users" value={metrics.totalUsers} icon={Users} />
@@ -75,23 +154,21 @@ export default function AdminDashboard() {
         />
       </div>
 
-      <div className="card p-4">
-        <p className="text-xs font-mono uppercase tracking-wider text-slate-500">Fraud Monitor</p>
-        <p className="text-sm text-slate-300 mt-1">
-          High-risk claims detected: <span className="font-mono text-orange-300">{metrics.highRiskClaims}</span>
-        </p>
+      <div className="notice-strip">
+        <strong>Fraud Monitor</strong> {metrics.highRiskClaims} high-risk claims are currently flagged for manual attention.
       </div>
 
       <div className="card p-0 overflow-hidden">
-        <div className="p-4 border-b border-slate-700/60 flex items-center justify-between">
-          <h3 className="text-lg font-chivo font-bold uppercase tracking-wider">Recent Claims</h3>
-          <span className="text-xs font-mono text-slate-500">{claims.length} shown</span>
-        </div>
+        <PanelHeader
+          title="Recent Claims"
+          description="Latest claims entering automation and review queues."
+          meta={`${claims.length} shown`}
+        />
 
         {loading ? (
-          <div className="p-6 text-slate-500 font-mono text-sm">Loading...</div>
+          <EmptyState title="Loading Claims" description="Pulling the latest claim traffic from the platform." />
         ) : claims.length === 0 ? (
-          <div className="p-6 text-slate-500 font-mono text-sm">No claims found.</div>
+          <EmptyState title="No Claims Yet" description="Claims will appear here as soon as customers start the process." />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full">

@@ -29,7 +29,7 @@ export default function Modal({
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-            <div className={`bg-slate-900 border border-slate-800 rounded-sm w-full ${sizeClasses[size]} shadow-2xl animate-scale-in`}>
+            <div className={`card w-full ${sizeClasses[size]} shadow-2xl animate-scale-in`}>
                 <div className="flex items-center justify-between p-6 border-b border-slate-800">
                     <h2 className="text-xl font-chivo font-bold uppercase tracking-wider text-slate-100">
                         {title}
